@@ -126,7 +126,7 @@ function ABS:GetVisibleBarFrames()
             pcall(function() slot = tonumber(f:GetAttribute("action")) end)
         end
         if type(slot) == "number" and slot >= 1 and slot <= MAX_SLOT then
-            local ok, shown = pcall(function() return f:IsShown() end)
+            local ok, shown = pcall(function() return f:IsVisible() end)
             if ok and shown and not IsOverrideFrame(f) then
                 local barId = math.ceil(slot / 12)
                 if not barButtons[barId] then barButtons[barId] = {} end
@@ -177,8 +177,8 @@ function ABS:GetVisibleBarFrames()
             if not skip then
                 local btnFirst = _G[nameFirst]
                 local btnLast  = _G[nameLast]
-                local ok1 = btnFirst and pcall(function() return btnFirst:IsShown() end) and btnFirst:IsShown()
-                local ok2 = btnLast  and pcall(function() return btnLast:IsShown()  end) and btnLast:IsShown()
+                local ok1 = btnFirst and pcall(function() return btnFirst:IsVisible() end) and btnFirst:IsVisible()
+                local ok2 = btnLast  and pcall(function() return btnLast:IsVisible()  end) and btnLast:IsVisible()
                 if ok1 and ok2 then
                     local cf = ABS._coverFrames[barId]
                     if not cf then
@@ -202,7 +202,7 @@ function ABS:GetVisibleBarFrames()
             if not skip then
                 for _, name in ipairs(candidates) do
                     local fr = _G[name]
-                    if fr and fr.IsShown and fr:IsShown() then
+                    if fr and fr.IsVisible and fr:IsVisible() then
                         found[barId] = fr
                         break
                     end
@@ -343,6 +343,32 @@ local function PickupSpellByID(spellID, spellName)
     return false
 end
 
+local function FlashActionSlot(slot)
+    if not EnumerateFrames then return end
+    local f = EnumerateFrames()
+    while f do
+        local s
+        pcall(function() s = f.action end)
+        if not (type(s) == "number" and s == slot) then
+            pcall(function() s = tonumber(f:GetAttribute("action")) end)
+        end
+        if type(s) == "number" and s == slot then
+            local ok, shown = pcall(function() return f:IsShown() end)
+            if ok and shown then
+                local flash = CreateFrame("Frame", nil, f)
+                flash:SetAllPoints(f)
+                flash:SetFrameStrata("HIGH")
+                local tex = flash:CreateTexture(nil, "OVERLAY")
+                tex:SetAllPoints()
+                tex:SetColorTexture(0, 1, 0, 0.5)
+                C_Timer.After(0.8, function() flash:Hide() end)
+                break
+            end
+        end
+        f = EnumerateFrames(f)
+    end
+end
+
 -- Write saved slot data to a target bar (out-of-combat only).
 -- failures: optional table; skipped non-empty slots are appended as
 --   { barLabel, slot, name, actionType, reason }
@@ -357,13 +383,6 @@ function ABS:WriteBar(targetBarId, slots, failures)
 
     for i, sd in ipairs(slots) do
         local targetSlot = barDef.startSlot + i - 1
-
-        -- Always clear the target slot first. PickupAction on an empty slot is a
-        -- no-op; on a filled slot it moves the action to the cursor so ClearCursor
-        -- discards it — leaving the slot empty before we place the new action.
-        -- This also handles the "replace existing" and "make empty" cases.
-        PickupAction(targetSlot)
-        ClearCursor()
 
         local picked = false
 
@@ -428,8 +447,59 @@ function ABS:WriteBar(targetBarId, slots, failures)
                 if not picked then ClearCursor() end
             end
         elseif sd.actionType == "item" and sd.id then
+            -- Step 1: PickupItem by numeric ID (works for bags and some toy box items).
             PickupItem(sd.id)
             picked = GetCursorInfo() ~= nil
+            -- Step 2: Bag scan via C_Container (reliable for physical bag items).
+            if not picked then
+                ClearCursor()
+                local getSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+                local getInfo  = (C_Container and C_Container.GetContainerItemInfo)  or GetContainerItemInfo
+                local cPickup  = (C_Container and C_Container.PickupContainerItem)   or PickupContainerItem
+                if getSlots and getInfo and cPickup then
+                    for bag = 0, 4 do
+                        local n = getSlots(bag) or 0
+                        for slot = 1, n do
+                            local info = getInfo(bag, slot)
+                            local iid = type(info) == "table" and info.itemID or info
+                            if iid == sd.id then
+                                cPickup(bag, slot)
+                                picked = GetCursorInfo() ~= nil
+                                if picked then break end
+                            end
+                        end
+                        if picked then break end
+                    end
+                end
+            end
+            -- Step 3: PickupItem by name (session cache fallback).
+            if not picked and sd.name and sd.name ~= "" and not sd.name:match("^Item #") then
+                ClearCursor()
+                PickupItem(sd.name)
+                picked = GetCursorInfo() ~= nil
+            end
+            -- Step 4: C_ToyBox.PickupToyBoxItem (taint-blocked in Midnight 12.0; worth trying).
+            if not picked then
+                ClearCursor()
+                local fn = (C_ToyBox and (C_ToyBox.PickupToyBoxItem or C_ToyBox.PickupToy))
+                         or _G["PickupToy"]
+                if fn then
+                    pcall(fn, sd.id)
+                    picked = GetCursorInfo() ~= nil
+                end
+            end
+            -- Step 5: GetItemSpell -> PickupSpell (engineering toys with spellbook entries).
+            if not picked then
+                ClearCursor()
+                local _, spellID = GetItemSpell(sd.id)
+                if spellID then
+                    local pFn = (C_Spell and C_Spell.PickupSpell) or PickupSpell
+                    if pFn then
+                        pcall(pFn, spellID)
+                        picked = GetCursorInfo() ~= nil
+                    end
+                end
+            end
         elseif (sd.actionType == "companion" or sd.actionType == "summonmount") and sd.id then
             -- Try direct spell pickup first (works when id is a spellID in Midnight 12.0+).
             local directFn = (C_Spell and C_Spell.PickupSpell) or PickupSpell
@@ -466,11 +536,20 @@ function ABS:WriteBar(targetBarId, slots, failures)
 
         if picked then
             PlaceAction(targetSlot)
+            ClearCursor()
+            FlashActionSlot(targetSlot)
+        elseif sd.actionType == "" then
+            -- Explicitly empty this slot.
+            PickupAction(targetSlot)
+            ClearCursor()
         elseif failures and sd.actionType ~= "" and sd.id then
             local reason
             if     sd.actionType == "spell"  then reason = "spell not learned / wrong class"
             elseif sd.actionType == "macro"  then reason = "macro not found on this character"
-            elseif sd.actionType == "item"   then reason = "item not in bags"
+            elseif sd.actionType == "item" then
+                local isToy = PlayerHasToy and PlayerHasToy(sd.id)
+                reason = isToy and "toy - drag from Collections Journal manually"
+                              or  "item not in bags"
             elseif sd.actionType == "flyout" then reason = "flyout not available"
             else                                  reason = "not available"
             end
@@ -484,7 +563,6 @@ function ABS:WriteBar(targetBarId, slots, failures)
                 reason     = reason,
             })
         end
-        ClearCursor()
     end
     return true
 end

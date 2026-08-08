@@ -1,6 +1,6 @@
 ActionBarStorage = {}
 local ABS = ActionBarStorage
-ABS.VERSION = "1.0.7"
+ABS.VERSION = "1.0.9"
 
 local function InitDB()
     if not ActionBarStorageDB then
@@ -35,10 +35,15 @@ SlashCmdList["ABS"] = function(msg)
         local frames = ABS:GetVisibleBarFrames()
         local count = 0
         for barId, f in pairs(frames) do
+            local def  = ABS.BARS[barId]
+            local lbl  = def and def.label or ("Bar " .. barId)
+            local s1   = def and def.startSlot or "?"
+            local s2   = def and (def.startSlot + 11) or "?"
             local name = (f.GetName and f:GetName()) or "(unnamed)"
             local w    = (f.GetWidth  and math.floor(f:GetWidth()  + 0.5)) or "?"
             local h    = (f.GetHeight and math.floor(f:GetHeight() + 0.5)) or "?"
-            print(string.format("  Bar %d -> %s  %sx%s", barId, name, w, h))
+            print(string.format("  [%d] %s  slots %s-%s  frame=%s  %sx%s",
+                barId, lbl, tostring(s1), tostring(s2), name, w, h))
             count = count + 1
         end
         if count == 0 then

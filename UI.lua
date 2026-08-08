@@ -1161,9 +1161,18 @@ local selScanner = CreateFrame("Frame", nil, UIParent)
 selScanner:Hide()
 selScanner:SetScript("OnUpdate", function()
     if not sel.active then return end
-    local found = nil
+    -- Pick the smallest-area frame under the cursor to avoid ghost-frame interference.
+    local found, foundArea = nil, math.huge
     for barId, frame in pairs(sel.barFrames) do
-        if frame:IsMouseOver() then found = barId; break end
+        if frame:IsMouseOver() then
+            local w = frame:GetWidth()  or 0
+            local h = frame:GetHeight() or 0
+            local area = w * h
+            if area < foundArea then
+                found     = barId
+                foundArea = area
+            end
+        end
     end
     if found ~= sel.hoveredId then
         sel.hoveredId = found

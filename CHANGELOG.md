@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.0.9] - 2026-08-08
+
+### Fixed
+- Bar selector no longer detects hidden/ghost bars from action bar addons (EllesmereUI, ElvUI, etc.); switched from `IsShown()` to `IsVisible()` so bars whose parent chain is hidden are correctly excluded
+- Bar selector picks the smallest-area frame when multiple frames overlap under the cursor, preventing the wrong bar from being chosen on click
+- Items now restored via direct container slot scan; `PickupItem` by numeric ID is unreliable in Midnight 12.0 for bag items
+- Slots that cannot be filled are left untouched instead of being cleared
+- Skip message now distinguishes toys from genuinely missing items
+
+### Added
+- Green flash on action bar slot when an item is successfully placed
+
+### Known Limitation
+- Some toy box items (e.g. engineering gadgets: MOLL-E, Blingtron, Wormhole Generator) cannot be placed programmatically; WoW's security model blocks pickup for these specific items. Drag them manually from the Collections Journal after applying.
+
+## [1.0.8] - 2026-08-08
+
+### Fixed
+- Items in bags now restored correctly via direct container slot scan (PickupItem by numeric ID is unreliable in Midnight 12.0)
+- Slots that cannot be filled (toys) are left untouched instead of being cleared
+- Skip message now distinguishes "toy — drag from Collections Journal manually" from "item not in bags"
+
+### Known Limitation
+- Toy Box items cannot be placed by the addon programmatically; WoW's security model gates C_ToyBox.PickupToyBoxItem behind hardware mouse events. Drag them manually from the Collections Journal after applying.
+
 ## [1.0.7] - 2026-07-30
 
 ### Fixed
