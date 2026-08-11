@@ -1,6 +1,6 @@
 ActionBarStorage = {}
 local ABS = ActionBarStorage
-ABS.VERSION = "1.0.9"
+ABS.VERSION = "1.1.0"
 
 local function InitDB()
     if not ActionBarStorageDB then
