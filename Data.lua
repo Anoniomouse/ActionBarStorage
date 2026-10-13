@@ -1,5 +1,9 @@
 local ABS = ActionBarStorage
 
+-- 12.1.5 removes the global item functions; fall back to C_Item.
+local PickupItem = _G.PickupItem or C_Item.PickupItem
+local GetItemSpell = _G.GetItemSpell or C_Item.GetItemSpell
+
 -- Bar definitions: each bar maps to 12 consecutive action slots.
 -- Extended to 18 bars so ElvUI / Bartender4 extra bars (slots 97-216) are covered.
 ABS.BARS = {

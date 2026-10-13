@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.1] - 2026-10-13
+
+### Changed
+- Updated for WoW 12.1.5 (interface 120105); item functions now fall back to `C_Item` since the global versions were removed
+
 ## [1.1.0] - 2026-08-11
 
 ### Changed
