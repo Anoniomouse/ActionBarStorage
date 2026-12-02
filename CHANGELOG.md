@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.2] - 2026-12-02
+
+### Changed
+- Updated interface version to 120107 (WoW 12.1.7)
+
 ## [1.1.1] - 2026-10-13
 
 ### Changed
